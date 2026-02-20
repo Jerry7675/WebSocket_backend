@@ -8,8 +8,34 @@ datasource db {
   provider = "postgresql"
 }
 
+model User {
+  id          Int          @id @default(autoincrement())
+  username    String       @unique
+  connections Connection[]
+  messages    Message[]
+}
+
+
+model Group {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  messages Message[]
+}
 model Connection {
   id        Int      @id @default(autoincrement())
   socketId  String   @unique
   createdAt DateTime @default(now())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id])
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  messageId String   @unique
+  content   String
+  createdAt DateTime @default(now())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  groupId   Int
+  group     Group    @relation(fields: [groupId], references: [id])
 }
