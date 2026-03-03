@@ -80,7 +80,8 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
     userId: number;
     messageId: string;
   }) {
-    await this.prisma.message.create({
+    // Create the message
+    const createdMessage = await this.prisma.message.create({
       data: {
         messageId: message.messageId,
         content: message.message,
@@ -88,6 +89,42 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
         userId: message.userId,
       },
     });
+    // Find all users in the group
+    const group = await this.prisma.group.findUnique({
+      where: { id: message.groupId },
+      include: { messages: { select: { userId: true } } },
+    });
+    if (group) {
+      const userIds = Array.from(new Set(group.messages.map((m) => m.userId)));
+      // Add sender if not present
+      if (!userIds.includes(message.userId)) userIds.push(message.userId);
+      // Create MessageRead entries for all users as unread
+      await Promise.all(
+        userIds.map((userId) =>
+          this.prisma.messageRead.create({
+            data: {
+              messageId: createdMessage.id,
+              userId,
+              read: userId === message.userId, // sender has read
+              readAt: userId === message.userId ? new Date() : null,
+            },
+          }),
+        ),
+      );
+    }
+  }
+
+  // Mark a message as read for a user
+  @SubscribeMessage('read_message')
+  async handleReadMessage(
+    @MessageBody() data: { messageId: number; userId: number },
+    @ConnectedSocket() client: Socket,
+  ) {
+    await this.prisma.messageRead.updateMany({
+      where: { messageId: data.messageId, userId: data.userId },
+      data: { read: true, readAt: new Date() },
+    });
+    return { status: 'read', messageId: data.messageId, userId: data.userId };
   }
 
   // Broadcast to all users in group

@@ -13,6 +13,8 @@ model User {
   username    String       @unique
   connections Connection[]
   messages    Message[]
+  notifications Notification[]
+  messageReads MessageRead[]
 }
 
 
@@ -38,4 +40,26 @@ model Message {
   user      User     @relation(fields: [userId], references: [id])
   groupId   Int
   group     Group    @relation(fields: [groupId], references: [id])
+  reads     MessageRead[]
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  message   String
+  type      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model MessageRead {
+  id        Int      @id @default(autoincrement())
+  messageId Int
+  userId    Int
+  read      Boolean  @default(false)
+  readAt    DateTime?
+  message   Message  @relation(fields: [messageId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+  @@unique([messageId, userId])
 }
